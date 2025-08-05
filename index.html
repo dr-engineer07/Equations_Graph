@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equation Graphing Website</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+        }
+        #input-container {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        #equation-input {
+            padding: 10px;
+            font-size: 16px;
+            width: 300px;
+            border: 2px solid #ccc;
+            border-radius: 5px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        #plot-button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        #plot-button:hover {
+            background-color: #45a049;
+        }
+        #error-message {
+            color: red;
+            margin-top: 10px;
+            display: none;
+        }
+        canvas {
+            border: 1px solid #000;
+        }
+    </style>
+</head>
+<body>
+    <div id="input-container">
+        <input type="text" id="equation-input" placeholder="Enter equation, e.g., sin(x), x^2, sec(x), csc(x)">
+        <button id="plot-button">Plot Graph</button>
+        <div id="error-message"></div>
+    </div>
+    <script>
+        let equation = 'sin(x)'; // Default equation: y = sin(x)
+        const PI = Math.PI;
+
+        function setup() {
+            createCanvas(800, 600);
+            background(255);
+            drawGrid();
+            drawAxesLabels();
+            drawGraph();
+        }
+
+        function draw() {
+            // No continuous drawing needed
+        }
+
+        function drawGrid() {
+            stroke(200);
+            strokeWeight(1);
+            let isTrig = isTrigonometric();
+            let xRange = isTrig ? 3 * PI : 15;
+            let xScale = isTrig ? (width / (6 * PI)) : (width / 30); // Scale: width/(6π) ≈ 42.44px/π for trig, 26.67px/unit otherwise
+            let xStep = isTrig ? PI / 2 : 1;
+
+            // Draw vertical grid lines
+            for (let x = -xRange; x <= xRange; x += xStep) {
+                line(x * xScale + width / 2, 0, x * xScale + width / 2, height);
+            }
+            // Draw horizontal grid lines
+            for (let y = -15; y <= 15; y++) {
+                line(0, y * -30 + height / 2, width, y * -30 + height / 2);
+            }
+            // Draw axes
+            stroke(0);
+            strokeWeight(2);
+            line(width / 2, 0, width / 2, height); // Y-axis
+            line(0, height / 2, width, height / 2); // X-axis
+        }
+
+        function drawAxesLabels() {
+            textSize(14);
+            textFont('Courier New');
+            textAlign(CENTER, TOP);
+            fill(0);
+            textStyle(BOLD);
+            let isTrig = isTrigonometric();
+            let xRange = isTrig ? 3 * PI : 15;
+            let xScale = isTrig ? (width / (6 * PI)) : (width / 30);
+            let xStep = isTrig ? PI / 2 : 3;
+
+            // X-axis labels
+            for (let x = -xRange; x <= xRange; x += xStep) {
+                if (Math.abs(x) > 0.01) {
+                    let label = isTrig ? formatPiLabel(x) : x.toFixed(0);
+                    let px = x * xScale + width / 2;
+                    text(label, px, height / 2 + 10);
+                }
+            }
+            textAlign(RIGHT, CENTER);
+            // Y-axis labels
+            for (let y = -15; y <= 15; y += 3) {
+                if (y !== 0) {
+                    let py = y * -30 + height / 2;
+                    text(y.toFixed(0), width / 2 - 10, py);
+                }
+            }
+            textStyle(NORMAL);
+            textFont('Arial');
+        }
+
+        function formatPiLabel(x) {
+            let frac = x / PI;
+            frac = Math.round(frac * 2) / 2;
+            if (frac === 0) return '0';
+            if (frac === 1) return 'π';
+            if (frac === -1) return '-π';
+            if (frac === 0.5) return 'π/2';
+            if (frac === -0.5) return '-π/2';
+            if (frac % 1 === 0) return `${frac.toFixed(0)}π`;
+            return `${frac.toFixed(1)}π`;
+        }
+
+        function isTrigonometric() {
+            return equation.includes('sin') || equation.includes('cos') || equation.includes('tan') ||
+                   equation.includes('sec') || equation.includes('csc') || equation.includes('cot');
+        }
+
+        function drawGraph() {
+            stroke(255, 0, 0);
+            strokeWeight(2);
+            noFill();
+            beginShape();
+            let isTrig = isTrigonometric();
+            let xRange = isTrig ? 3 * PI : 15;
+            let xScale = isTrig ? (width / (6 * PI)) : (width / 30);
+            let xStep = isTrig ? 0.05 : 0.1;
+
+            for (let x = -xRange; x <= xRange; x += xStep) {
+                try {
+                    let y = evaluateEquation(x);
+                    if (isFinite(y) && Math.abs(y) <= 15) {
+                        let px = x * xScale + width / 2;
+                        let py = -y * 30 + height / 2;
+                        vertex(px, py);
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+            endShape();
+        }
+
+        function evaluateEquation(x) {
+            let expr = equation.replace(/\^/g, '**');
+            expr = expr.replace(/sin/g, 'Math.sin');
+            expr = expr.replace(/cos/g, 'Math.cos');
+            expr = expr.replace(/tan/g, 'Math.tan');
+            expr = expr.replace(/sec/g, '1/Math.cos');
+            expr = expr.replace(/csc/g, '1/Math.sin');
+            expr = expr.replace(/cot/g, '1/Math.tan');
+            return eval(expr);
+        }
+
+        document.getElementById('plot-button').addEventListener('click', () => {
+            let input = document.getElementById('equation-input').value.trim();
+            let errorMessage = document.getElementById('error-message');
+
+            if (input === '') {
+                errorMessage.textContent = 'Please enter an equation.';
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            try {
+                equation = input;
+                evaluateEquation(0); // Test the equation
+                errorMessage.style.display = 'none';
+                // Redraw the canvas
+                background(255);
+                drawGrid();
+                drawAxesLabels();
+                drawGraph();
+            } catch (e) {
+                errorMessage.textContent = 'Invalid equation. Please use valid JavaScript math syntax (e.g., sin(x), x^2, sec(x)).';
+                errorMessage.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
